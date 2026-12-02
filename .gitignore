@@ -3,11 +3,14 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
 crash.log
 
 # Secrets / credentials
 *.tfvars
 .env
+.terraformrc
+terraform.rc
 
 # Python
 __pycache__/
