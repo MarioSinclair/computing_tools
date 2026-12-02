@@ -20,7 +20,7 @@ else
 fi
 
 echo "Test 3: Flask has no ports published to the host"
-if [ -z "$(docker port flask)" ]; then
+if ports=$(docker port flask) && [ -z "$ports" ]; then
   echo "  PASS"
 else
   echo "  FAIL (Flask should be private)"

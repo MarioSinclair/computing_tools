@@ -7,9 +7,14 @@ terraform {
   }
 }
 
+# Linux default (used by GitHub Actions). On a Mac, override it in terraform.tfvars.
+variable "docker_host" {
+  type    = string
+  default = "unix:///var/run/docker.sock"
+}
+
 provider "docker" {
-  # Docker Desktop on macOS keeps its socket in the home folder
-  host = "unix://${pathexpand("~/.docker/run/docker.sock")}"
+  host = var.docker_host
 }
 
 # Custom network so the containers can find each other by name
@@ -17,12 +22,9 @@ resource "docker_network" "app_net" {
   name = "secure-web-net"
 }
 
-# Flask image built from ./app
+# Flask image is built first with: docker build -t flask-app:latest ./app
 resource "docker_image" "flask" {
   name = "flask-app:latest"
-  build {
-    context = "${path.module}/app"
-  }
 }
 
 resource "docker_image" "nginx" {
