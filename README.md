@@ -1,53 +1,48 @@
-# Terraform & Docker: Secure Web Application
+# CI/CD Pipeline: Secure Web App (Nginx + Flask)
 
-**Selected option:** Option 1 – Secure Web Application (Nginx + Flask)
+A GitHub Actions pipeline that builds a Flask Docker image, deploys it with Terraform, and tests it automatically on every push to `main`.
 
-Terraform creates a custom Docker network with two containers:
+It builds on my Terraform assignment (Option 1 – Secure Web Application):
 
 - **nginx**: reverse proxy, the only container exposed to the host (`127.0.0.1:8080`)
-- **flask**: Python app with `/` and `/health` endpoints, with no host ports (private)
+- **flask**: Python app with `/` and `/health`, with no host ports (private)
+- Both containers are on the custom network `secure-web-net`. Nginx reaches Flask by container name, and the Nginx config is bind-mounted from `nginx/default.conf`.
 
-Nginx forwards requests to Flask using the container name `flask` (not an IP). The Nginx config is bind-mounted from `nginx/default.conf`.
+## Pipeline (`.github/workflows/ci-cd.yml`)
 
-**Why it matters:** Production web apps are usually set up this way. A reverse proxy is the single public entry point and the app server is never exposed directly, which reduces the attack surface.
+**Deployment environment:** local Docker (Option A). The workflow runs on a GitHub-hosted Ubuntu runner, which has Docker preinstalled, so Terraform's Docker provider deploys to the runner's own Docker. No secrets or extra setup are needed.
+
+Trigger: every push to `main` (or run it manually from the Actions tab).
+
+1. Check out the repo
+2. Build the Flask image: `docker build -t flask-app:latest ./app`
+3. `terraform init`, `terraform fmt -check`, `terraform validate`
+4. `terraform apply` deploys the network and both containers
+5. `docker ps` and `docker network inspect` show what was created
+6. `./test.sh` tests the running app and fails the pipeline if any test fails
+7. `terraform plan -detailed-exitcode` fails if the deployment doesn't match the config
+8. `terraform destroy` cleans up (always runs)
 
 ## Files
 
 | File | Purpose |
 |------|---------|
+| `.github/workflows/ci-cd.yml` | GitHub Actions workflow |
 | `main.tf` | Terraform config: network, images, containers |
 | `app/` | Flask app and Dockerfile |
 | `nginx/default.conf` | Reverse proxy config (bind-mounted into Nginx) |
 | `test.sh` | Automated tests, exits with 1 if any test fails |
 
-## Deploy
+## Run locally
 
 ```bash
+docker build -t flask-app:latest ./app
 terraform init
-terraform fmt
-terraform validate
-terraform plan
 terraform apply
-```
-
-> The provider uses Docker Desktop's macOS socket (`~/.docker/run/docker.sock`). On Linux, change `host` in `main.tf` to `unix:///var/run/docker.sock`.
-
-## Test
-
-```bash
-docker ps
-docker network inspect secure-web-net
-
-curl http://localhost:8080/health                       # Flask reached through Nginx
-docker exec nginx wget -qO- http://flask:5000/health    # container-to-container by name
-docker exec nginx cat /etc/nginx/conf.d/default.conf    # bind-mounted config
-./test.sh                                               # all tests, exit code 0 = pass
-
-terraform plan    # should report: No changes
-```
-
-## Destroy
-
-```bash
+./test.sh          # exit code 0 = all tests passed
+terraform plan     # should report: No changes
 terraform destroy
 ```
+
+> **macOS (Docker Desktop):** create a `terraform.tfvars` file (it is git-ignored) with:
+> `docker_host = "unix:///Users/<your-username>/.docker/run/docker.sock"`
