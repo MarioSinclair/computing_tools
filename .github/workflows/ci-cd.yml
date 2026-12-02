@@ -1,0 +1,51 @@
+name: CI/CD Pipeline
+
+# Runs automatically on every push to main (or manually from the Actions tab)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-deploy-test:
+    # GitHub's Ubuntu runner already has Docker installed,
+    # so Terraform deploys the containers into the runner's Docker.
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Build Flask Docker image
+        run: docker build -t flask-app:latest ./app
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4
+
+      - name: Terraform init
+        run: terraform init
+
+      - name: Terraform format check and validate
+        run: |
+          terraform fmt -check
+          terraform validate
+
+      - name: Terraform apply (deploy containers)
+        run: terraform apply -auto-approve
+
+      - name: Show running containers and network
+        run: |
+          docker ps
+          docker network inspect secure-web-net
+
+      - name: Test the deployed app
+        run: |
+          sleep 5   # give the containers a few seconds to start
+          ./test.sh
+
+      - name: Terraform plan (should report no changes)
+        run: terraform plan -detailed-exitcode
+
+      - name: Terraform destroy (clean up)
+        if: always()
+        run: terraform destroy -auto-approve
