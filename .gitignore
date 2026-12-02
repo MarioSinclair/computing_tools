@@ -1,0 +1,19 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# Secrets / credentials
+*.tfvars
+.env
+
+# Python
+__pycache__/
+
+# macOS
+.DS_Store
+
+# Local verification evidence (submitted on Canvas)
+evidence/
